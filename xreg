@@ -1,7 +1,7 @@
 #!/bin/sh
 # xreg -- X11 regression testing
 # Created: Tue Sep 21 09:07:31 1999 by faith@precisioninsight.com
-# Revised: Sat Jan 22 14:12:43 2000 by kevin@precisioninsight.com
+# Revised: Sat Feb 26 05:57:55 2000 by faith@precisioninsight.com
 #
 # Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
 # All Rights Reserved.
@@ -39,7 +39,10 @@ OUTPUTDIR=/usr/src/bench
 XT_DISPLAYHOST=`hostname`
 DEPTHS="8 15 16 24+24 24+32"
 PRELOAD=""
+LIBPATH=""
+SMT=""
 XF39=1
+X11PERF=x11perf
 
 trap handler 1 2 3 4 5 6 7 8 9 11 15
 
@@ -49,7 +52,7 @@ DO_XMARK=0
 DO_XBENCH=0
 RUN_TET=1
 QUICKPERF=0
-VERBOSE=0;
+VERBOSE=0
 XPID=0
 DEPTH=24+32
 ORIGINAL_PATH=$PATH
@@ -69,6 +72,7 @@ Usage: xreg options
        
        -xtest             Run xtest
        -x11perf           Run x11perf
+       -x11perfbin path   Path to x11perf binary ($X11PERF)
        -xmark             Collect Xmark data and run Xmark
        -xbench            Run xbench and compute xstones
        -q                 Run x11perf (or Xmark) quickly ($QUICK)
@@ -84,7 +88,9 @@ Usage: xreg options
        -d list-of-depths  Specify depths ("$DEPTHS")
        -X xsuitedir       Specify path to xsuite directory of X test suite
        -S server          Specify X server to run
-       -P library         Specify library for LD_PRELOAD for X server
+       -preload library   Specify library for LD_PRELOAD for X server
+       -libpath path      Specify path for LD_LIBRARY_PATH for clients
+       -smt size          Specify size for XF86SMT for clients
        -D display-host    Specify display hostname for xtest
        -O directory       Specify output directory ($OUTPUTDIR)
        -v                 See output of X server
@@ -101,35 +107,39 @@ if [ "$#" = "0" ]; then usage; fi
 DONE=0
 while [ "$DONE" = "0" ]; do
   case $1 in
-    -d)         DEPTHS="$2";             shift; shift;;
-    -x11perf)   DO_X11PERF=1;                   shift;;
-    -nox11perf) DO_X11PERF=0;                   shift;;
-    -xtest)     DO_XTEST=1;                     shift;;
-    -noxtest)   DO_XTEST=0;                     shift;;
-    -xmark)     DO_XMARK=1;                     shift;;
-    -noxmark)   DO_XMARK=0;                     shift;;
-    -xbench)    DO_XBENCH=1;                    shift;;
-    -noxbench)  DO_XBENCH=0;                    shift;;
-    -notet)     RUN_TET=0;                      shift;;	# for debugging
-    -q)         QUICKPERF=1;                    shift;;
-    -qq)        QUICKPERF=2;                    shift;;
-    -v)         VERBOSE=1;                      shift;;
-    -c)         . $2;                    shift; shift;;	# Config file
-    -S)         XSERVER=$2;              shift; shift;;
-    -X)         XSUITEDIR=$2;            shift; shift;;
-    -P)         PRELOAD=$2;              shift; shift;;
-    -D)         XT_DISPLAYHOST=$2;       shift; shift;;
-    -O)         OUTPUTDIR=$2;            shift; shift;;
-    -chapter)   CHAPTERS="$CHAPTERS $2"; shift; shift;;
-    -test)      TESTS="$TESTS $2";       shift; shift;;
-    -n)         NUMBER=$2;               shift; shift;;
-    -r)         VENDOR_RELEASE=$2;       shift; shift;;
-    -w)         DISPLAY_WIDTH=$2;        shift; shift;;
-    -h)         DISPLAY_HEIGHT=$2;       shift; shift;;
-    -xf33)      XF39=0;                         shift;;
-    -help)      usage;;
-    -:)         usage;;
-    *)          DONE=1;;
+    -d)          DEPTHS="$2";             shift; shift;;
+    -x11perf)    DO_X11PERF=1;                   shift;;
+    -nox11perf)  DO_X11PERF=0;                   shift;;
+    -x11perfbin) X11PERF=$2;              shift; shift;;
+    -xtest)      DO_XTEST=1;                     shift;;
+    -noxtest)    DO_XTEST=0;                     shift;;
+    -xmark)      DO_XMARK=1;                     shift;;
+    -noxmark)    DO_XMARK=0;                     shift;;
+    -xbench)     DO_XBENCH=1;                    shift;;
+    -noxbench)   DO_XBENCH=0;                    shift;;
+    -notet)      RUN_TET=0;                      shift;;	# for debugging
+    -q)          QUICKPERF=1;                    shift;;
+    -qq)         QUICKPERF=2;                    shift;;
+    -v)          VERBOSE=1;                      shift;;
+    -c)          . $2;                    shift; shift;;	# Config file
+    -S)          XSERVER=$2;              shift; shift;;
+    -X)          XSUITEDIR=$2;            shift; shift;;
+    -P)          PRELOAD=$2;              shift; shift;; # deprecated
+    -preload)    PRELOAD=$2;              shift; shift;;
+    -libpath)    LIBPATH=$2;              shift; shift;;
+    -smt)        SMT=$2;                  shift; shift;;
+    -D)          XT_DISPLAYHOST=$2;       shift; shift;;
+    -O)          OUTPUTDIR=$2;            shift; shift;;
+    -chapter)    CHAPTERS="$CHAPTERS $2"; shift; shift;;
+    -test)       TESTS="$TESTS $2";       shift; shift;;
+    -n)          NUMBER=$2;               shift; shift;;
+    -r)          VENDOR_RELEASE=$2;       shift; shift;;
+    -w)          DISPLAY_WIDTH=$2;        shift; shift;;
+    -h)          DISPLAY_HEIGHT=$2;       shift; shift;;
+    -xf33)       XF39=0;                         shift;;
+    -help)       usage;;
+    -:)          usage;;
+    *)           DONE=1;;
   esac
 done
 
@@ -189,6 +199,12 @@ startall () {
   echo "* `date`: XSERVER=$XSERVER"
   if [ "$PRELOAD" != "" ]; then
     echo "* `date`: PRELOAD=$PRELOAD"
+  fi
+  if [ "$LIBPATH" != "" ]; then
+    echo "* `date`: LIBPATH=$LIBPATH"
+  fi
+  if [ "$SMT" != "" ]; then
+    echo "* `date`: SMT=$SMT"
   fi
   echo "* `date`: HOST=$XT_DISPLAYHOST"
   echo "* `date`: DEPTHS=$DEPTHS"
@@ -1094,7 +1110,22 @@ EOF
 	cp $XSUITEDIR/xtest/link_scen $SCEN
 	if [ "$RUN_TET" = "1" ]; then
 	  startx
-	  tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
+	  if [ "$LIBPATH" != "" ]; then
+	    if [ "$SMT" != "" ]; then
+	      LD_LIBRARY_PATH=$LIBPATH XF86SMT=$SMT \
+	       tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
+	    else
+	      LD_LIBRARY_PATH=$LIBPATH \
+	       tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
+	    fi
+	  else
+	    if [ "$SMT" != "" ]; then
+	      XF86SMT=$SMT \
+	       tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
+	    else
+	      tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
+	    fi
+	  fi
 	  stopx
 	fi
 	echo "$WHY"                     >> $OUTPUTDIR/xtest.${FILE}.report
@@ -1114,7 +1145,22 @@ EOF
 	echo "* `date`: Wrote scenario to $SCEN"
 	if [ "$RUN_TET" = "1" ]; then
 	  startx
-	  tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
+	  if [ "$LIBPATH" != "" ]; then
+	    if [ "$SMT" != "" ]; then
+	      LD_LIBRARY_PATH=$LIBPATH XF86SMT=$SMT \
+	       tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
+	    else
+	      LD_LIBRARY_PATH=$LIBPATH \
+	       tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
+	    fi
+	  else
+	    if [ "$SMT" != "" ]; then
+	      XF86SMT=$SMT \
+	       tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
+	    else
+	      tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
+	    fi
+	  fi
 	  stopx
 	fi
 	echo "$WHY"                     >> $OUTPUTDIR/xtest.${FILE}.report
@@ -1219,13 +1265,58 @@ EOF
   if [ "$DO_X11PERF" = "1" ]; then
     if [ "$QUICKPERF" = "1" ]; then
       NAME="x11perf"; WHY="depth = $DEPTH x11perf (quick)"; startx
-      x11perf -all $QUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+      if [ "$LIBPATH" != "" ]; then
+	if [ "$SMT" != "" ]; then
+	  LD_LIBRARY_PATH=$LIBPATH XF86SMT=$SMT \
+	   $X11PERF -all $QUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+	else
+	  LD_LIBRARY_PATH=$LIBPATH \
+	   $X11PERF -all $QUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+	fi
+      else
+	if [ "$SMT" != "" ]; then
+	  XF86SMT=$SMT \
+	   $X11PERF -all $QUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+	else
+	  $X11PERF -all $QUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+	fi
+      fi
     elif [ "$QUICKPERF" = "2" ]; then
       NAME="x11perf"; WHY="depth = $DEPTH x11perf (standard)"; startx
-      x11perf -all $VERYQUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+      if [ "$LIBPATH" != "" ]; then
+	if [ "$SMT" != "" ]; then
+	  LD_LIBRARY_PATH=$LIBPATH XF86SMT=$SMT \
+	   $X11PERF -all $VERYQUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+	else
+	  LD_LIBRARY_PATH=$LIBPATH \
+	   $X11PERF -all $VERYQUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+	fi
+      else
+	if [ "$SMT" != "" ]; then
+	  XF86SMT=$SMT \
+	   $X11PERF -all $VERYQUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+	else
+	  $X11PERF -all $VERYQUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+	fi
+      fi
     else
       NAME="x11perf"; WHY="depth = $DEPTH x11perf (standard)"; startx
-      x11perf -all > $OUTPUTDIR/x11perf.${FILE}.raw
+      if [ "$LIBPATH" != "" ]; then
+	if [ "$SMT" != "" ]; then
+	  LD_LIBRARY_PATH=$LIBPATH XF86SMT=$SMT \
+	   $X11PERF -all > $OUTPUTDIR/x11perf.${FILE}.raw
+	else
+	  LD_LIBRARY_PATH=$LIBPATH \
+	   $X11PERF -all > $OUTPUTDIR/x11perf.${FILE}.raw
+	fi
+      else
+	if [ "$SMT" != "" ]; then
+	  XF86SMT=$SMT \
+	   $X11PERF -all > $OUTPUTDIR/x11perf.${FILE}.raw
+	else
+	  $X11PERF -all > $OUTPUTDIR/x11perf.${FILE}.raw
+	fi
+      fi
     fi
     stopx
   fi
@@ -1233,11 +1324,47 @@ EOF
   if [ "$DO_XMARK" = "1" ]; then
     NAME="xmark"; WHY="depth = $DEPTH xmark"; startx
     if [ "$QUICKPERF" = "1" ]; then
-      x11perf -v1.3 -rop GXcopy GXxor -all $QUICK \
-       > $OUTPUTDIR/xmark.${FILE}.raw
+      if [ "$LIBPATH" != "" ]; then
+	if [ "$SMT" != "" ]; then
+	  LD_LIBRARY_PATH=$LIBPATH XF86SMT=$SMT \
+	   $X11PERF -v1.3 -rop GXcopy GXxor -all $QUICK \
+	   > $OUTPUTDIR/xmark.${FILE}.raw
+	else
+	  LD_LIBRARY_PATH=$LIBPATH \
+	   $X11PERF -v1.3 -rop GXcopy GXxor -all $QUICK \
+	   > $OUTPUTDIR/xmark.${FILE}.raw
+	fi
+      else
+	if [ "$SMT" != "" ]; then
+	  XF86SMT=$SMT \
+	   $X11PERF -v1.3 -rop GXcopy GXxor -all $QUICK \
+	   > $OUTPUTDIR/xmark.${FILE}.raw
+	else
+	  $X11PERF -v1.3 -rop GXcopy GXxor -all $QUICK \
+	   > $OUTPUTDIR/xmark.${FILE}.raw
+	fi
+      fi
     else
-      x11perf -v1.3 -rop GXcopy GXxor -all \
-       > $OUTPUTDIR/xmark.${FILE}.raw
+      if [ "$LIBPATH" != "" ]; then
+	if [ "$SMT" != "" ]; then
+	  LD_LIBRARY_PATH=$LIBPATH XF86SMT=$SMT \
+	   $X11PERF -v1.3 -rop GXcopy GXxor -all \
+	   > $OUTPUTDIR/xmark.${FILE}.raw
+	else
+	  LD_LIBRARY_PATH=$LIBPATH \
+	   $X11PERF -v1.3 -rop GXcopy GXxor -all \
+	   > $OUTPUTDIR/xmark.${FILE}.raw
+	fi
+      else
+	if [ "$SMT" != "" ]; then
+	  XF86SMT=$SMT \
+	   $X11PERF -v1.3 -rop GXcopy GXxor -all \
+	   > $OUTPUTDIR/xmark.${FILE}.raw
+	else
+	  $X11PERF -v1.3 -rop GXcopy GXxor -all \
+	   > $OUTPUTDIR/xmark.${FILE}.raw
+	fi
+      fi
     fi
     stopx
     Xmark $OUTPUTDIR/xmark.${FILE}.raw   > $OUTPUTDIR/xmark.${FILE}.summary
