@@ -1,7 +1,7 @@
 #!/bin/sh
 # xreg -- X11 regression testing
 # Created: Tue Sep 21 09:07:31 1999 by faith@precisioninsight.com
-# Revised: Fri Oct 22 05:57:59 1999 by faith@precisioninsight.com
+# Revised: Fri Nov 12 11:03:05 1999 by faith@precisioninsight.com
 #
 # Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
 # All Rights Reserved.
@@ -33,12 +33,13 @@
 #
 # To build xtest from scratch see the bottom of this file.
 
-XSUITEDIR=/usr/src/xsuite
+XSUITEDIR=/usr/src/xtest/xsuite
 XSERVER=/raid/pi/X33-ATI/xc/programs/Xserver/XF86_SVGA
 OUTPUTDIR=/usr/src/bench
 XT_DISPLAYHOST=test.alephnull.com
-DEPTHS="8 15 16 24 32"
+DEPTHS="8 15 16 24+24 24+32"
 PRELOAD=""
+XF39=1
 
 trap handler 1 2 3 4 5 6 7 8 9 11 15
 
@@ -50,7 +51,7 @@ RUN_TET=1
 QUICKPERF=0
 VERBOSE=0;
 XPID=0
-DEPTH=8
+DEPTH=24+32
 ORIGINAL_PATH=$PATH
 CHAPTERS=""
 TESTS=""
@@ -59,6 +60,7 @@ VENDOR_RELEASE=""
 DISPLAY_WIDTH=""
 DISPLAY_HEIGHT=""
 QUICK="-repeat 2 -time 2"
+VERYQUICK="-repeat 1 -time 1"
 
 usage () {
   cat << EOF
@@ -70,6 +72,7 @@ Usage: xreg options
        -xmark             Collect Xmark data and run Xmark
        -xbench            Run xbench and compute xstones
        -q                 Run x11perf (or Xmark) quickly ($QUICK)
+       -q                 Run x11perf (or Xmark) very quickly ($VERYQUICK)
        -chapter chapter   Specify chapter for xtest
 	                  E.g., "CH06" or "CH08/entrntfy"
 			  May be list: "CH06 CH07"
@@ -87,6 +90,7 @@ Usage: xreg options
        -r release         Specify vendor release
        -w width           Specify width in mm
        -h height          Specify height in mm
+       -xf33              Use XFree86 3.3.x command-line options
 EOF
   exit 0
 }
@@ -107,6 +111,7 @@ while [ "$DONE" = "0" ]; do
     -noxbench)  DO_XBENCH=0;                    shift;;
     -notet)     RUN_TET=0;                      shift;;	# for debugging
     -q)         QUICKPERF=1;                    shift;;
+    -qq)        QUICKPERF=2;                    shift;;
     -v)         VERBOSE=1;                      shift;;
     -c)         . $2;                    shift; shift;;	# Config file
     -S)         XSERVER=$2;              shift; shift;;
@@ -119,6 +124,7 @@ while [ "$DONE" = "0" ]; do
     -r)         VENDOR_RELEASE=$2;       shift; shift;;
     -w)         DISPLAY_WIDTH=$2;        shift; shift;;
     -h)         DISPLAY_HEIGHT=$2;       shift; shift;;
+    -xf33)      XF39=0;                         shift;;
     -help)      usage;;
     -:)         usage;;
     *)          DONE=1;;
@@ -127,20 +133,31 @@ done
 
 XT_FONTDIR=${XSUITEDIR}/xtest/fonts/
 XT_VISUAL_CLASSES_8="StaticGray(8) GrayScale(8) StaticColor(8) PseudoColor(8) TrueColor(8) DirectColor(8)"
-XT_VISUAL_CLASSES_15="TrueColor(15)"
-XT_VISUAL_CLASSES_16="TrueColor(16)"
-XT_VISUAL_CLASSES_24="TrueColor(24)"
-XT_VISUAL_CLASSES_32="TrueColor(24)"
-XT_PIXMAP_DEPTHS_8="1 8"
-XT_PIXMAP_DEPTHS_15="1 15"
-XT_PIXMAP_DEPTHS_16="1 16"
-XT_PIXMAP_DEPTHS_24="1 24"
-XT_PIXMAP_DEPTHS_32="1 24"
+if [ "$XF39" = "1" ]; then
+  XT_PIXMAP_DEPTHS_8="1 4 8 15 16 24"
+  XT_PIXMAP_DEPTHS_15="1 4 8 15 16 24"
+  XT_PIXMAP_DEPTHS_16="1 4 8 15 16 24"
+  XT_PIXMAP_DEPTHS_24="1 4 8 15 16 24"
+  XT_VISUAL_CLASSES_15="TrueColor(15) DirectColor(15)"
+  XT_VISUAL_CLASSES_16="TrueColor(16) DirectColor(16)"
+  XT_VISUAL_CLASSES_24="TrueColor(24) DirectColor(24)"
+  XT_DOES_SAVE_UNDERS=No
+  XT_DOES_BACKING_STORE=0
+else
+  XT_PIXMAP_DEPTHS_8="1 8"
+  XT_PIXMAP_DEPTHS_15="1 15"
+  XT_PIXMAP_DEPTHS_16="1 16"
+  XT_PIXMAP_DEPTHS_24="1 24"
+  XT_VISUAL_CLASSES_15="TrueColor(15)"
+  XT_VISUAL_CLASSES_16="TrueColor(16)"
+  XT_VISUAL_CLASSES_24="TrueColor(24)"
+  XT_DOES_SAVE_UNDERS=Yes
+  XT_DOES_BACKING_STORE=2
+fi
 XT_WHITE_PIXEL_8=1
 XT_WHITE_PIXEL_15=32767
 XT_WHITE_PIXEL_16=65535
 XT_WHITE_PIXEL_24=16777215
-XT_WHITE_PIXEL_32=16777215
 
 export DISPLAY=:0.0
 DATE=`date +'%Y%m%d.%H%M%S'`
@@ -197,20 +214,49 @@ handler () {
 startx () {
   echo "* `date`: Starting X: $WHY"
   START=$SECONDS
+  
+  if [ "$DEPTH" = "24+24" ]; then
+    if [ "$XF39" = "1" ]; then
+      FLAGS="-depth 24 -fbbpp 24";
+    else
+      FLAGS="-bpp 24";
+    fi
+  elif [ "$DEPTH" = "24+24+24" ]; then
+    if [ "$XF39" = "1" ]; then
+      FLAGS="-depth 24 -fbbpp 24 -pixmap24";
+    else
+      FLAGS="-bpp 24";
+    fi
+  elif [ "$DEPTH" = "24+32" ]; then
+    if [ "$XF39" = "1" ]; then
+      FLAGS="-depth 24 -fbbpp 32";
+    else
+      FLAGS="-bpp 32";
+    fi
+  else
+    if [ "$XF39" = "1" ]; then
+      FLAGS="-depth $DEPTH";
+    else
+      FLAGS="-bpp $DEPTH";
+    fi
+  fi
+  
+  echo "* `date`: Start X server with $FLAGS"
   if [ "$VERBOSE" = "1" ]; then
     if [ "$PRELOAD" = "" ]; then
-      $XSERVER -ac -s 0 -bpp $DEPTH &
+      $XSERVER -ac -s 0 $FLAGS &
     else
-      LD_PRELOAD=$PRELOAD $XSERVER -ac -s 0 -bpp $DEPTH &
+      LD_PRELOAD=$PRELOAD $XSERVER -ac -s 0 $FLAGS &
     fi
   else
     if [ "$PRELOAD" = "" ]; then
-      $XSERVER -ac -s 0 -bpp $DEPTH >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
+      $XSERVER -ac -s 0 $FLAGS >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
     else
       LD_PRELOAD=$PRELOAD \
-       $XSERVER -ac -s 0 -bpp $DEPTH >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
+       $XSERVER -ac -s 0 $FLAGS >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
     fi
   fi
+  
   XPID=$!
   sleep 5
 }
@@ -958,21 +1004,18 @@ for DEPTH in ${DEPTHS}; do
     SCEN=/tmp/xreg.link_scen.$$
     
     case $DEPTH in
-       8) XT_VISUAL_CLASSES=$XT_VISUAL_CLASSES_8;
-	  XT_PIXMAP_DEPTHS=$XT_PIXMAP_DEPTHS_8;
-	  XT_WHITE_PIXEL=$XT_WHITE_PIXEL_8;;
-      15) XT_VISUAL_CLASSES=$XT_VISUAL_CLASSES_15;
-	  XT_PIXMAP_DEPTHS=$XT_PIXMAP_DEPTHS_15;
-	  XT_WHITE_PIXEL=$XT_WHITE_PIXEL_15;;
-      16) XT_VISUAL_CLASSES=$XT_VISUAL_CLASSES_16;
-	  XT_PIXMAP_DEPTHS=$XT_PIXMAP_DEPTHS_16;
-	  XT_WHITE_PIXEL=$XT_WHITE_PIXEL_16;;
-      24) XT_VISUAL_CLASSES=$XT_VISUAL_CLASSES_24;
-	  XT_PIXMAP_DEPTHS=$XT_PIXMAP_DEPTHS_24;
-	  XT_WHITE_PIXEL=$XT_WHITE_PIXEL_24;;
-      32) XT_VISUAL_CLASSES=$XT_VISUAL_CLASSES_32;
-	  XT_PIXMAP_DEPTHS=$XT_PIXMAP_DEPTHS_32;
-	  XT_WHITE_PIXEL=$XT_WHITE_PIXEL_32;;
+       8)  XT_VISUAL_CLASSES=$XT_VISUAL_CLASSES_8;
+	   XT_PIXMAP_DEPTHS=$XT_PIXMAP_DEPTHS_8;
+	   XT_WHITE_PIXEL=$XT_WHITE_PIXEL_8;;
+      15)  XT_VISUAL_CLASSES=$XT_VISUAL_CLASSES_15;
+	   XT_PIXMAP_DEPTHS=$XT_PIXMAP_DEPTHS_15;
+	   XT_WHITE_PIXEL=$XT_WHITE_PIXEL_15;;
+      16)  XT_VISUAL_CLASSES=$XT_VISUAL_CLASSES_16;
+	   XT_PIXMAP_DEPTHS=$XT_PIXMAP_DEPTHS_16;
+	   XT_WHITE_PIXEL=$XT_WHITE_PIXEL_16;;
+      24*) XT_VISUAL_CLASSES=$XT_VISUAL_CLASSES_24;
+	   XT_PIXMAP_DEPTHS=$XT_PIXMAP_DEPTHS_24;
+	   XT_WHITE_PIXEL=$XT_WHITE_PIXEL_24;;
       *) echo "* `date`: Unknown depth $DEPTH"; exit 1;;
     esac
 
@@ -1006,8 +1049,8 @@ XT_PROTOCOL_VERSION=11
 XT_PROTOCOL_REVISION=0
 XT_SERVER_VENDOR=The XFree86 Project, Inc
 XT_VENDOR_RELEASE=$VENDOR_RELEASE
-XT_DOES_SAVE_UNDERS=Yes
-XT_DOES_BACKING_STORE=2
+XT_DOES_SAVE_UNDERS=$XT_DOES_SAVE_UNDERS
+XT_DOES_BACKING_STORE=$XT_DOES_BACKING_STORE
 XT_POSIX_SYSTEM=Yes
 XT_DECNET=No
 XT_TCP=Yes
@@ -1115,7 +1158,7 @@ EOF
       echo 'Tests for XDrawArcs: Test  66:  FAIL' >> $OUTPUTDIR/tmp.$$
       echo 'Tests for XDrawArcs: Test  69:  FAIL' >> $OUTPUTDIR/tmp.$$
       echo 'Tests for XDrawArcs: Test  76:  FAIL' >> $OUTPUTDIR/tmp.$$
-      if [ "$DEPTH" = "24" ]; then
+      if [ "$XF39" != "1" -a "$DEPTH" = "24+24" ]; then
 	echo 'Tests for XGetImage: Test   4:  FAIL' >> $OUTPUTDIR/tmp.$$
 	echo 'Tests for XGetSubImage: Test   4:  FAIL' >> $OUTPUTDIR/tmp.$$
       fi
@@ -1124,7 +1167,7 @@ EOF
       # use a bg color of 0xffffffff instead of 0x00ffffff.  Since
       # 0xffffffff is -1, the acceleration routines think that transparency
       # has been requested, when it actually hasn't.
-      if [ "$DEPTH" = "32" ]; then
+      if [ "$XF39" != "1" -a "$DEPTH" = "24+32" ]; then
 	echo 'Tests for XDrawImageString16: Test  19:  FAIL' \
 	 >> $OUTPUTDIR/tmp.$$
 	echo 'Tests for XDrawImageString: Test  19:  FAIL' >> $OUTPUTDIR/tmp.$$
@@ -1140,7 +1183,11 @@ EOF
       # instead of this:
       # XTest.testval52:hVAL_5\nXTest.testval56:hVAL_6\nXTest.testval57:hVAL_7
       # (or because testval and result mismatch pval in some other way)
-      echo 'Tests for XGetDefault: Test   5:  FAIL' >> $OUTPUTDIR/tmp.$$
+      # UPDATE: This error does not happen in XFree86 3.9.x, so my analysis
+      # may be incorrect.
+      if [ "$XF39" != "1" ]; then
+	echo 'Tests for XGetDefault: Test   5:  FAIL' >> $OUTPUTDIR/tmp.$$
+      fi
     
       # XWriteBitmapFile Test 3 fails under Linux when running as root
       # because root ignores the mode of the directory.
@@ -1171,6 +1218,9 @@ EOF
     if [ "$QUICKPERF" = "1" ]; then
       NAME="x11perf"; WHY="depth = $DEPTH x11perf (quick)"; startx
       x11perf -all $QUICK > $OUTPUTDIR/x11perf.${FILE}.raw
+    elif [ "$QUICKPERF" = "2" ]; then
+      NAME="x11perf"; WHY="depth = $DEPTH x11perf (standard)"; startx
+      x11perf -all $VERYQUICK > $OUTPUTDIR/x11perf.${FILE}.raw
     else
       NAME="x11perf"; WHY="depth = $DEPTH x11perf (standard)"; startx
       x11perf -all > $OUTPUTDIR/x11perf.${FILE}.raw
