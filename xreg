@@ -1,7 +1,7 @@
 #!/bin/sh
 # xreg -- X11 regression testing
 # Created: Tue Sep 21 09:07:31 1999 by faith@precisioninsight.com
-# Revised: Thu Oct  7 09:39:13 1999 by faith@precisioninsight.com
+# Revised: Fri Oct 22 05:57:59 1999 by faith@precisioninsight.com
 #
 # Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
 # All Rights Reserved.
@@ -79,6 +79,7 @@ Usage: xreg options
 	                  E.g., "13" or "1-8"
 	 
        -d list-of-depths  Specify depths ("$DEPTHS")
+       -X xsuitedir       Specify path to xsuite directory of X test suite
        -S server          Specify X server to run
        -P library         Specify library for LD_PRELOAD for X server
        -O directory       Specify output directory ($OUTPUTDIR)
@@ -109,6 +110,7 @@ while [ "$DONE" = "0" ]; do
     -v)         VERBOSE=1;                      shift;;
     -c)         . $2;                    shift; shift;;	# Config file
     -S)         XSERVER=$2;              shift; shift;;
+    -X)         XSUITEDIR=$2;            shift; shift;;
     -P)         PRELOAD=$2;              shift; shift;;
     -O)         OUTPUTDIR=$2;            shift; shift;;
     -chapter)   CHAPTERS="$CHAPTERS $2"; shift; shift;;
@@ -118,6 +120,7 @@ while [ "$DONE" = "0" ]; do
     -w)         DISPLAY_WIDTH=$2;        shift; shift;;
     -h)         DISPLAY_HEIGHT=$2;       shift; shift;;
     -help)      usage;;
+    -:)         usage;;
     *)          DONE=1;;
   esac
 done
@@ -951,6 +954,9 @@ for DEPTH in ${DEPTHS}; do
   echo "* `date`: ${FILE}"
   
   if [ "$DO_XTEST" = "1" ]; then
+    TETEXEC=/tmp/xreg.tetexec.cfg.$$
+    SCEN=/tmp/xreg.link_scen.$$
+    
     case $DEPTH in
        8) XT_VISUAL_CLASSES=$XT_VISUAL_CLASSES_8;
 	  XT_PIXMAP_DEPTHS=$XT_PIXMAP_DEPTHS_8;
@@ -970,9 +976,9 @@ for DEPTH in ${DEPTHS}; do
       *) echo "* `date`: Unknown depth $DEPTH"; exit 1;;
     esac
 
-    echo "* `date`: Building configuration file"
+    echo "* `date`: Configuration in $TETEXEC"
     
-    cat <<EOF > $XSUITEDIR/xtest/tetexec.cfg
+    cat <<EOF > $TETEXEC
 TET_EXEC_IN_PLACE=False
 TET_SAVE_FILES=Err*.err,*.sav
 XT_DISPLAY=:0.0
@@ -1028,43 +1034,47 @@ XT_SAVE_IM=No
 EOF
 
     export TET_ROOT=$XSUITEDIR
+    export TET_TMP_DIR=/tmp
     export PATH=$TET_ROOT/xtest/bin:$PATH
     cd $TET_ROOT/xtest
 
     cat /dev/null > $OUTPUTDIR/xtest.${FILE}.report
 
+    RESULTS=$OUTPUTDIR/xtest.${FILE}.results
+
     CHAPTERS=`echo $CHAPTERS | sed 's,^ *,,'`
     if [ "$CHAPTERS" = "" ]; then
 	NAME="xtest"; WHY="depth = $DEPTH xtest"
-	SCEN=link_scen
+	echo "* `date`: Default $SCEN"
+	cp $XSUITEDIR/xtest/link_scen $SCEN
 	if [ "$RUN_TET" = "1" ]; then
 	  startx
-	  tcc -e -s $SCEN xtest linkexec
+	  tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
 	  stopx
 	fi
 	echo "$WHY"                     >> $OUTPUTDIR/xtest.${FILE}.report
 	echo ""                         >> $OUTPUTDIR/xtest.${FILE}.report
-	rpt                             >> $OUTPUTDIR/xtest.${FILE}.report
+	rpt -f $RESULTS/journal         >> $OUTPUTDIR/xtest.${FILE}.report
     else 
       for CHAPTER in ${CHAPTERS}; do
 	NAME="xtest"; WHY="depth = $DEPTH xtest $CHAPTER"
-	SCEN=my_scen
+	echo "* `date`: Custom $SCEN"
 	perl -e"
 	\$flag = 1;
 	while (<>) {
 	  print if (\$flag || m,tset/${CHAPTER}/.*{all},);
 	  if (/^linkexec/) { \$flag = 0; }
         }" < $XSUITEDIR/xtest/link_scen \
-	 | sed "s,{all},{${NUMBER}}," > $XSUITEDIR/xtest/$SCEN
-	echo "* `date`: Wrote scenario to $XSUITEDIR/xtest/$SCEN"
+	 | sed "s,{all},{${NUMBER}}," > $SCEN
+	echo "* `date`: Wrote scenario to $SCEN"
 	if [ "$RUN_TET" = "1" ]; then
 	  startx
-	  tcc -e -s $SCEN xtest linkexec
+	  tcc -e -s $SCEN -x $TETEXEC -i $RESULTS xtest linkexec
 	  stopx
 	fi
 	echo "$WHY"                     >> $OUTPUTDIR/xtest.${FILE}.report
 	echo ""                         >> $OUTPUTDIR/xtest.${FILE}.report
-	rpt                             >> $OUTPUTDIR/xtest.${FILE}.report
+	rpt -f $RESULTS/journal         >> $OUTPUTDIR/xtest.${FILE}.report
       done
     fi
 
@@ -1151,6 +1161,8 @@ EOF
     if [ "$CHAPTERS" != "" ]; then
       echo "CHAPTERS=$CHAPTERS"         >> $OUTPUTDIR/xtest.${FILE}.summary
     fi
+
+    rm -f $TETEXEC $SCEN
   fi
 
   export PATH=$ORIGINAL_PATH
