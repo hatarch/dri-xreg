@@ -1,7 +1,8 @@
 #!/bin/sh
+# -*- ksh -*-
 # xreg -- X11 regression testing
 # Created: Tue Sep 21 09:07:31 1999 by faith@precisioninsight.com
-# Revised: Fri Apr  5 15:02:37 2002 by faith@redhat.com
+# Revised: Thu Sep 26 16:40:24 2002 by faith@redhat.com
 #
 # Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
 # Copyright 2002 Red Hat Inc., Durham, North Carolina.
@@ -46,6 +47,7 @@ SMT=""
 XF39=1
 XDMX=0
 X11PERF=x11perf
+EXTRAFLAGS=""
 
 trap handler 1 2 3 4 5 6 7 8 9 11 15
 
@@ -53,6 +55,7 @@ DO_XTEST=0
 DO_X11PERF=0
 DO_XMARK=0
 DO_XBENCH=0
+DO_OPROFILE=0
 RUN_TET=1
 QUICKPERF=0
 VERBOSE=0
@@ -67,6 +70,55 @@ DISPLAY_WIDTH=""
 DISPLAY_HEIGHT=""
 QUICK="-repeat 2 -time 2"
 VERYQUICK="-repeat 1 -time 1"
+X11PERFOPROFILE="-repeat 1 -time 20"
+X11PERFTESTS="-dot -rect1 -rect10 -rect100 -rect500 -srect1 -srect10
+ -srect100 -srect500 -osrect1 -osrect10 -osrect100 -osrect500 -tilerect1
+ -tilerect10 -tilerect100 -tilerect500 -oddsrect1 -oddsrect10
+ -oddsrect100 -oddsrect500 -oddosrect1 -oddosrect10 -oddosrect100
+ -oddosrect500 -oddtilerect1 -oddtilerect10 -oddtilerect100
+ -oddtilerect500 -bigsrect1 -bigsrect10 -bigsrect100 -bigsrect500
+ -bigosrect1 -bigosrect10 -bigosrect100 -bigosrect500 -bigtilerect1
+ -bigtilerect10 -bigtilerect100 -bigtilerect500 -eschertilerect1
+ -eschertilerect10 -eschertilerect100 -eschertilerect500 -seg1 -seg10
+ -seg100 -seg500 -seg100c1 -seg100c2 -seg100c3 -dseg10 -dseg100
+ -ddseg100 -hseg10 -hseg100 -hseg500 -vseg10 -vseg100 -vseg500 -whseg10
+ -whseg100 -whseg500 -wvseg10 -wvseg100 -wvseg500 -line1 -line10
+ -line100 -line500 -dline10 -dline100 -ddline100 -wline10 -wline100
+ -wline500 -wdline100 -wddline100 -orect10 -orect100 -orect500 -worect10
+ -worect100 -worect500 -circle1 -circle10 -circle100 -circle500
+ -dcircle100 -ddcircle100 -wcircle10 -wcircle100 -wcircle500
+ -wdcircle100 -wddcircle100 -pcircle10 -pcircle100 -wpcircle10
+ -wpcircle100 -fcircle1 -fcircle10 -fcircle100 -fcircle500 -fcpcircle10
+ -fcpcircle100 -fspcircle10 -fspcircle100 -ellipse10 -ellipse100
+ -ellipse500 -dellipse100 -ddellipse100 -wellipse10 -wellipse100
+ -wellipse500 -wdellipse100 -wddellipse100 -pellipse10 -pellipse100
+ -wpellipse10 -wpellipse100 -fellipse10 -fellipse100 -fellipse500
+ -fcpellipse10 -fcpellipse100 -fspellipse10 -fspellipse100 -triangle1
+ -triangle10 -triangle100 -trap1 -trap10 -trap100 -trap300 -strap1
+ -strap10 -strap100 -strap300 -ostrap1 -ostrap10 -ostrap100 -ostrap300
+ -tiletrap1 -tiletrap10 -tiletrap100 -tiletrap300 -oddstrap1 -oddstrap10
+ -oddstrap100 -oddstrap300 -oddostrap1 -oddostrap10 -oddostrap100
+ -oddostrap300 -oddtiletrap1 -oddtiletrap10 -oddtiletrap100
+ -oddtiletrap300 -bigstrap1 -bigstrap10 -bigstrap100 -bigstrap300
+ -bigostrap1 -bigostrap10 -bigostrap100 -bigostrap300 -bigtiletrap1
+ -bigtiletrap10 -bigtiletrap100 -bigtiletrap300 -eschertiletrap1
+ -eschertiletrap10 -eschertiletrap100 -eschertiletrap300 -complex10
+ -complex100 -64poly10convex -64poly100convex -64poly10complex
+ -64poly100complex -ftext -f8text -f9text -f14text16 -f24text16
+ -tr10text -tr24text -polytext -polytext16 -fitext -f8itext -f9itext
+ -f14itext16 -f24itext16 -tr10itext -tr24itext -aa10text -aa24text
+ -aaftext -a10text -a24text -aftext -rgb10text -rgb24text -rgbftext
+ -scroll10 -scroll100 -scroll500 -copywinwin10 -copywinwin100
+ -copywinwin500 -copypixwin10 -copypixwin100 -copypixwin500
+ -copywinpix10 -copywinpix100 -copywinpix500 -copypixpix10
+ -copypixpix100 -copypixpix500 -copyplane10 -copyplane100 -copyplane500
+ -deepcopyplane10 -deepcopyplane100 -deepcopyplane500 -putimage10
+ -putimage100 -putimage500 -putimagexy10 -putimagexy100 -putimagexy500
+ -shmput10 -shmput100 -shmput500 -shmputxy10 -shmputxy100 -shmputxy500
+ -getimage10 -getimage100 -getimage500 -getimagexy10 -getimagexy100
+ -getimagexy500 -noop -pointer -prop -gc -create -ucreate -map -unmap
+ -destroy -popup -move -umove -movetree -resize -uresize -circulate
+ -ucirculate"
 
 usage () {
   cat << EOF
@@ -76,6 +128,8 @@ Usage: xreg options
        -xtest             Run xtest
        -x11perf           Run x11perf
        -x11perfbin path   Path to x11perf binary ($X11PERF)
+       -oprofile          Run x11perf $VERYQUICK with oprofile output
+       -optest test       Select the x11perf test(s) to run with oprofile
        -xmark             Collect Xmark data and run Xmark
        -xbench            Run xbench and compute xstones
        -q                 Run x11perf (or Xmark) quickly ($QUICK)
@@ -103,6 +157,7 @@ Usage: xreg options
        -h height          Specify height in mm
        -xf33              Use XFree86 3.3.x command-line options
        -xdmx options      Specify Xdmx command-line options
+       -f options         Specify extran command-line options
 EOF
   exit 0
 }
@@ -123,6 +178,9 @@ while [ "$DONE" = "0" ]; do
     -xbench)     DO_XBENCH=1;                    shift;;
     -noxbench)   DO_XBENCH=0;                    shift;;
     -notet)      RUN_TET=0;                      shift;;	# for debugging
+    -oprofile)   DO_OPROFILE=1;                  shift;;
+    -nooprofile) DO_OPROFILE=0;                  shift;;
+    -optest)     X11PERFTESTS=$2;         shift; shift;;
     -q)          QUICKPERF=1;                    shift;;
     -qq)         QUICKPERF=2;                    shift;;
     -v)          VERBOSE=1;                      shift;;
@@ -144,6 +202,7 @@ while [ "$DONE" = "0" ]; do
     -h)          DISPLAY_HEIGHT=$2;       shift; shift;;
     -xf33)       XF39=0;                         shift;;
     -xdmx)       XDMX=$2;                 shift; shift;;
+    -f)          EXTRAFLAGS=$2;           shift; shift;;
     -help)       usage;;
     -:)          usage;;
     *)           DONE=1;;
@@ -270,24 +329,28 @@ startx () {
     fi
   fi
   
-  echo "* `date`: Start X server with $FLAGS"
+  echo "* `date`: Start X server with $FLAGS $EXTRAFLAGS"
   if [ "$VERBOSE" = "1" ]; then
     if [ "$PRELOAD" = "" ]; then
-      $XSERVER -ac -s 0 $FLAGS &
+      $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS &
     else
-      LD_PRELOAD=$PRELOAD $XSERVER -ac -s 0 $FLAGS &
+      LD_PRELOAD=$PRELOAD $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS &
     fi
   else
     if [ "$PRELOAD" = "" ]; then
-      $XSERVER -ac -s 0 $FLAGS >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
+      $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS \
+       >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
     else
       LD_PRELOAD=$PRELOAD \
-       $XSERVER -ac -s 0 $FLAGS >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
+       $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS \
+       >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
     fi
   fi
   
   XPID=$!
-  sleep 5
+  XCANONICALPATH=`ls -l /proc/$XPID/exe | sed 's,.*-> ,,'`
+  echo "* `date`: PID=$XPID Path=$XCANONICALPATH"
+  sleep 10
 }
 
 stopx () {
@@ -1004,15 +1067,15 @@ if [ "$DO_XTEST" = "1" ]; then
    -o "$DISPLAY_WIDTH" = "" ]; then
     echo "* `date`: Getting parameters from X server"
     NAME="setup"; WHY="parameters"; startx
-    xeyes&
-    XEYES_PID=$!
+    xlogo&
+    XLOGO_PID=$!
     VENDOR_RELEASE=`xdpyinfo | grep 'vendor release num' \
      | awk '{print $4}'`
     DISPLAY_WIDTH=`xdpyinfo | grep dimensions: | head -1 \
      | sed 's,^.*(,,' | sed 's,x.*$,,'`
     DISPLAY_HEIGHT=`xdpyinfo | grep dimensions: | head -1 \
      | sed 's,^.*(,,' | sed 's,[^x]*x,,' | sed 's, .*$,,'`
-    kill $XEYES_PID
+    kill $XLOGO_PID
     #PIXEL_WIDTH=`xdpyinfo | grep dimensions: | head -1 \
      # | sed 's,^[^0-9]*,,' | sed 's,x.*$,,'`
     #PIXEL_HEIGHT=`xdpyinfo | grep dimensions: | head -1 \
@@ -1273,6 +1336,61 @@ EOF
 
   export PATH=$ORIGINAL_PATH
 
+  if [ "$DO_OPROFILE" = "1" ]; then
+    if [ "`whoami`" != "root" ]; then
+      echo "oprofile must be run as root (instead of $USERNAME)"
+      exit
+    fi
+    if [ ! -e /proc/sys/dev/oprofile ]; then
+      echo "oprofile module not loaded (something is wrong)"
+      exit
+    fi
+    echo "* `date`: Oprofile output in $OUTPUTDIR/oprofile.${FILE}.raw"
+    echo "* `date`: Running op_start"
+    tmp=`fgrep AuthenticAMD /proc/cpuinfo`
+    if [ x"$tmp" == x"" ]; then
+      name=CPU_CLK_UNHALTED
+    else
+      name=RETIRED_INSNS
+    fi
+    op_start --vmlinux=/usr/src/linux/vmlinux \
+     --ctr0-event=$name --ctr0-count=50000
+    NAME="oprofile"; WHY="depth = $DEPTH oprofile"; startx
+
+    xlogo -geom +20+20 &
+    XLOGO_PID=$!
+
+    for PERFTEST in $X11PERFTESTS; do
+      rm -rf /var/lib/oprofile/samples/xreg
+      op_dump
+      op_session -s xreg
+      echo ""                                >> $OUTPUTDIR/oprofile.${FILE}.raw
+      echo "* ==============================================================" \
+       >> $OUTPUTDIR/oprofile.${FILE}.raw
+      echo "* `date`:                                      x11perf $PERFTEST"
+      echo "* `date`:                                      x11perf $PERFTEST" \
+       >> $OUTPUTDIR/oprofile.${FILE}.raw
+      if [ "$LIBPATH" != "" ]; then
+        LD_LIBRARY_PATH=$LIBPATH \
+         $X11PERF $PERFTEST $X11PERFOPROFILE >> $OUTPUTDIR/oprofile.${FILE}.raw
+      else
+        $X11PERF $PERFTEST $X11PERFOPROFILE  >> $OUTPUTDIR/oprofile.${FILE}.raw
+      fi
+      sleep 1
+      op_dump
+      sleep 1
+      oprofpp -r -o -l $XCANONICALPATH | head -15
+      echo "* `date`: oprofpp"               >> $OUTPUTDIR/oprofile.${FILE}.raw
+      oprofpp -r -o -l $XCANONICALPATH | head -15 \
+       >> $OUTPUTDIR/oprofile.${FILE}.raw
+    done
+
+    kill $XLOGO_PID
+    echo "* `date`: Running op_stop"
+    op_stop
+    stopx
+  fi
+
   if [ "$DO_X11PERF" = "1" ]; then
     if [ "$QUICKPERF" = "1" ]; then
       NAME="x11perf"; WHY="depth = $DEPTH x11perf (quick)"; startx
@@ -1442,6 +1560,12 @@ EOF
   fi
 
 done
+
+if [ -e gmon.out ]; then
+    echo "* `date`: gmon"
+    gprof $XSERVER > $OUTPUTDIR/profile.${FILE}.summary
+    mv gmon.out $OUTPUTDIR/profile.${FILE}.out
+fi
 
 stopall 0
 
