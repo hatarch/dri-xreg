@@ -1,9 +1,10 @@
 #!/bin/sh
 # xreg -- X11 regression testing
 # Created: Tue Sep 21 09:07:31 1999 by faith@precisioninsight.com
-# Revised: Sat Feb 26 05:57:55 2000 by faith@precisioninsight.com
+# Revised: Fri Apr  5 15:02:37 2002 by faith@redhat.com
 #
 # Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
+# Copyright 2002 Red Hat Inc., Durham, North Carolina.
 # All Rights Reserved.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a
@@ -36,12 +37,14 @@
 XSUITEDIR=/usr/src/xtest/xsuite
 XSERVER=/raid/pi/X33-ATI/xc/programs/Xserver/XF86_SVGA
 OUTPUTDIR=/usr/src/bench
+XT_DISPLAY=:0
 XT_DISPLAYHOST=`hostname`
 DEPTHS="8 15 16 24+24 24+32"
 PRELOAD=""
 LIBPATH=""
 SMT=""
 XF39=1
+XDMX=0
 X11PERF=x11perf
 
 trap handler 1 2 3 4 5 6 7 8 9 11 15
@@ -91,13 +94,15 @@ Usage: xreg options
        -preload library   Specify library for LD_PRELOAD for X server
        -libpath path      Specify path for LD_LIBRARY_PATH for clients
        -smt size          Specify size for XF86SMT for clients
-       -D display-host    Specify display hostname for xtest
+       -display display   Specify displayname ($XT_DISPLAY)
+       -D display-host    Specify display hostname for xtest ($XT_DISPLAYHOST)
        -O directory       Specify output directory ($OUTPUTDIR)
        -v                 See output of X server
        -r release         Specify vendor release
        -w width           Specify width in mm
        -h height          Specify height in mm
        -xf33              Use XFree86 3.3.x command-line options
+       -xdmx options      Specify Xdmx command-line options
 EOF
   exit 0
 }
@@ -128,6 +133,7 @@ while [ "$DONE" = "0" ]; do
     -preload)    PRELOAD=$2;              shift; shift;;
     -libpath)    LIBPATH=$2;              shift; shift;;
     -smt)        SMT=$2;                  shift; shift;;
+    -display)    XT_DISPLAY=$2;           shift; shift;;
     -D)          XT_DISPLAYHOST=$2;       shift; shift;;
     -O)          OUTPUTDIR=$2;            shift; shift;;
     -chapter)    CHAPTERS="$CHAPTERS $2"; shift; shift;;
@@ -137,6 +143,7 @@ while [ "$DONE" = "0" ]; do
     -w)          DISPLAY_WIDTH=$2;        shift; shift;;
     -h)          DISPLAY_HEIGHT=$2;       shift; shift;;
     -xf33)       XF39=0;                         shift;;
+    -xdmx)       XDMX=$2;                 shift; shift;;
     -help)       usage;;
     -:)          usage;;
     *)           DONE=1;;
@@ -171,7 +178,7 @@ XT_WHITE_PIXEL_15=32767
 XT_WHITE_PIXEL_16=65535
 XT_WHITE_PIXEL_24=16777215
 
-export DISPLAY=:0.0
+export DISPLAY=${XT_DISPLAY}
 DATE=`date +'%Y%m%d.%H%M%S'`
 
 if [ ! -d $OUTPUTDIR ]; then mkdir -p $OUTPUTDIR; fi
@@ -233,29 +240,33 @@ startx () {
   echo "* `date`: Starting X: $WHY"
   START=$SECONDS
   
-  if [ "$DEPTH" = "24+24" ]; then
-    if [ "$XF39" = "1" ]; then
-      FLAGS="-depth 24 -fbbpp 24";
-    else
-      FLAGS="-bpp 24";
-    fi
-  elif [ "$DEPTH" = "24+24+24" ]; then
-    if [ "$XF39" = "1" ]; then
-      FLAGS="-depth 24 -fbbpp 24 -pixmap24";
-    else
-      FLAGS="-bpp 24";
-    fi
-  elif [ "$DEPTH" = "24+32" ]; then
-    if [ "$XF39" = "1" ]; then
-      FLAGS="-depth 24 -fbbpp 32";
-    else
-      FLAGS="-bpp 32";
-    fi
+  if [ "$XDMX" != "0" ]; then
+    FLAGS="$XT_DISPLAY $XDMX";
   else
-    if [ "$XF39" = "1" ]; then
-      FLAGS="-depth $DEPTH";
+    if [ "$DEPTH" = "24+24" ]; then
+      if [ "$XF39" = "1" ]; then
+        FLAGS="-depth 24 -fbbpp 24";
+      else
+        FLAGS="-bpp 24";
+      fi
+    elif [ "$DEPTH" = "24+24+24" ]; then
+      if [ "$XF39" = "1" ]; then
+        FLAGS="-depth 24 -fbbpp 24 -pixmap24";
+      else
+        FLAGS="-bpp 24";
+      fi
+    elif [ "$DEPTH" = "24+32" ]; then
+      if [ "$XF39" = "1" ]; then
+        FLAGS="-depth 24 -fbbpp 32";
+      else
+        FLAGS="-bpp 32";
+      fi
     else
-      FLAGS="-bpp $DEPTH";
+      if [ "$XF39" = "1" ]; then
+        FLAGS="-depth $DEPTH";
+      else
+        FLAGS="-bpp $DEPTH";
+      fi
     fi
   fi
   
@@ -1042,7 +1053,7 @@ for DEPTH in ${DEPTHS}; do
     cat <<EOF > $TETEXEC
 TET_EXEC_IN_PLACE=False
 TET_SAVE_FILES=Err*.err,*.sav
-XT_DISPLAY=:0.0
+XT_DISPLAY=${XT_DISPLAY}
 XT_ALT_SCREEN=UNSUPPORTED
 XT_FONTPATH=${XT_FONTDIR},/usr/X11R6/lib/X11/fonts/misc/
 XT_SPEEDFACTOR=5
