@@ -2,10 +2,10 @@
 # -*- ksh -*-
 # xreg -- X11 regression testing
 # Created: Tue Sep 21 09:07:31 1999 by faith@precisioninsight.com
-# Revised: Thu Sep 26 16:40:24 2002 by faith@redhat.com
+# Revised: Sat Mar 22 10:12:32 2003 by faith@redhat.com
 #
 # Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
-# Copyright 2002 Red Hat Inc., Durham, North Carolina.
+# Copyright 2002, 2003 Red Hat Inc., Durham, North Carolina.
 # All Rights Reserved.
 #
 # Permission is hereby granted, free of charge, to any person obtaining a
@@ -124,7 +124,7 @@ usage () {
   cat << EOF
 Usage: xreg options
        -help              Print this help and exit
-       
+
        -xtest             Run xtest
        -x11perf           Run x11perf
        -x11perfbin path   Path to x11perf binary ($X11PERF)
@@ -135,13 +135,13 @@ Usage: xreg options
        -q                 Run x11perf (or Xmark) quickly ($QUICK)
        -qq                Run x11perf (or Xmark) very quickly ($VERYQUICK)
        -chapter chapter   Specify chapter for xtest
-	                  E.g., "CH06" or "CH08/entrntfy"
-			  May be list: "CH06 CH07"
+                          E.g., "CH06" or "CH08/entrntfy"
+                          May be a list: "CH06 CH07"
        -test name         Specify test for xtest
-	                  E.g., "XDrawImageString16 XDrawImageString"
+                          E.g., "XDrawImageString16 XDrawImageString"
        -n number          Specify number of test for -chapter or -test
-	                  E.g., "13" or "1-8"
-	 
+                          E.g., "13" or "1-8"
+
        -d list-of-depths  Specify depths ("$DEPTHS")
        -X xsuitedir       Specify path to xsuite directory of X test suite
        -S server          Specify X server to run
@@ -157,7 +157,7 @@ Usage: xreg options
        -h height          Specify height in mm
        -xf33              Use XFree86 3.3.x command-line options
        -xdmx options      Specify Xdmx command-line options
-       -f options         Specify extran command-line options
+       -f options         Specify extra command-line options
 EOF
   exit 0
 }
@@ -177,14 +177,14 @@ while [ "$DONE" = "0" ]; do
     -noxmark)    DO_XMARK=0;                     shift;;
     -xbench)     DO_XBENCH=1;                    shift;;
     -noxbench)   DO_XBENCH=0;                    shift;;
-    -notet)      RUN_TET=0;                      shift;;	# for debugging
+    -notet)      RUN_TET=0;                      shift;; # for debugging
     -oprofile)   DO_OPROFILE=1;                  shift;;
     -nooprofile) DO_OPROFILE=0;                  shift;;
     -optest)     X11PERFTESTS=$2;         shift; shift;;
     -q)          QUICKPERF=1;                    shift;;
     -qq)         QUICKPERF=2;                    shift;;
     -v)          VERBOSE=1;                      shift;;
-    -c)          . $2;                    shift; shift;;	# Config file
+    -c)          . $2;                    shift; shift;; # Config file
     -S)          XSERVER=$2;              shift; shift;;
     -X)          XSUITEDIR=$2;            shift; shift;;
     -P)          PRELOAD=$2;              shift; shift;; # deprecated
@@ -1121,7 +1121,7 @@ XT_ALT_SCREEN=UNSUPPORTED
 XT_FONTPATH=${XT_FONTDIR},/usr/X11R6/lib/X11/fonts/misc/
 XT_SPEEDFACTOR=5
 XT_RESET_DELAY=1
-XT_EXTENSIONS=No
+XT_EXTENSIONS=Yes
 XT_VISUAL_CLASSES=${XT_VISUAL_CLASSES}
 XT_FONTCURSOR_GOOD=2
 XT_FONTCURSOR_BAD=9999
