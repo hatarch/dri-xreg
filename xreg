@@ -1,7 +1,7 @@
 #!/bin/sh
 # xreg -- X11 regression testing
 # Created: Tue Sep 21 09:07:31 1999 by faith@precisioninsight.com
-# Revised: Fri Nov 12 11:03:05 1999 by faith@precisioninsight.com
+# Revised: Sat Jan 22 14:12:43 2000 by kevin@precisioninsight.com
 #
 # Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
 # All Rights Reserved.
@@ -36,7 +36,7 @@
 XSUITEDIR=/usr/src/xtest/xsuite
 XSERVER=/raid/pi/X33-ATI/xc/programs/Xserver/XF86_SVGA
 OUTPUTDIR=/usr/src/bench
-XT_DISPLAYHOST=test.alephnull.com
+XT_DISPLAYHOST=`hostname`
 DEPTHS="8 15 16 24+24 24+32"
 PRELOAD=""
 XF39=1
@@ -72,7 +72,7 @@ Usage: xreg options
        -xmark             Collect Xmark data and run Xmark
        -xbench            Run xbench and compute xstones
        -q                 Run x11perf (or Xmark) quickly ($QUICK)
-       -q                 Run x11perf (or Xmark) very quickly ($VERYQUICK)
+       -qq                Run x11perf (or Xmark) very quickly ($VERYQUICK)
        -chapter chapter   Specify chapter for xtest
 	                  E.g., "CH06" or "CH08/entrntfy"
 			  May be list: "CH06 CH07"
@@ -85,6 +85,7 @@ Usage: xreg options
        -X xsuitedir       Specify path to xsuite directory of X test suite
        -S server          Specify X server to run
        -P library         Specify library for LD_PRELOAD for X server
+       -D display-host    Specify display hostname for xtest
        -O directory       Specify output directory ($OUTPUTDIR)
        -v                 See output of X server
        -r release         Specify vendor release
@@ -117,6 +118,7 @@ while [ "$DONE" = "0" ]; do
     -S)         XSERVER=$2;              shift; shift;;
     -X)         XSUITEDIR=$2;            shift; shift;;
     -P)         PRELOAD=$2;              shift; shift;;
+    -D)         XT_DISPLAYHOST=$2;       shift; shift;;
     -O)         OUTPUTDIR=$2;            shift; shift;;
     -chapter)   CHAPTERS="$CHAPTERS $2"; shift; shift;;
     -test)      TESTS="$TESTS $2";       shift; shift;;
