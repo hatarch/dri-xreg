@@ -2,7 +2,7 @@
 # -*- ksh -*-
 # xreg -- X11 regression testing
 # Created: Tue Sep 21 09:07:31 1999 by faith@precisioninsight.com
-# Revised: Sat Mar 22 10:12:32 2003 by faith@redhat.com
+# Revised: Tue Jul 29 11:47:22 2003 by faith@redhat.com
 #
 # Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
 # Copyright 2002, 2003 Red Hat Inc., Durham, North Carolina.
@@ -203,6 +203,7 @@ while [ "$DONE" = "0" ]; do
     -xf33)       XF39=0;                         shift;;
     -xdmx)       XDMX=$2;                 shift; shift;;
     -f)          EXTRAFLAGS=$2;           shift; shift;;
+    -nostart)    NOSTART=1;                      shift;;
     -help)       usage;;
     -:)          usage;;
     *)           DONE=1;;
@@ -328,29 +329,34 @@ startx () {
       fi
     fi
   fi
-  
-  echo "* `date`: Start X server with $FLAGS $EXTRAFLAGS"
-  if [ "$VERBOSE" = "1" ]; then
-    if [ "$PRELOAD" = "" ]; then
-      $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS &
-    else
-      LD_PRELOAD=$PRELOAD $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS &
-    fi
+
+  if [ "$NOSTART" = "1" ]; then
+    XPID=0
+    echo "* `date`: Assuming X server is already running"
   else
-    if [ "$PRELOAD" = "" ]; then
-      $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS \
-       >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
+    echo "* `date`: Start X server with $FLAGS $EXTRAFLAGS"
+    if [ "$VERBOSE" = "1" ]; then
+      if [ "$PRELOAD" = "" ]; then
+        $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS &
+      else
+        LD_PRELOAD=$PRELOAD $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS &
+      fi
     else
-      LD_PRELOAD=$PRELOAD \
-       $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS \
-       >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
+      if [ "$PRELOAD" = "" ]; then
+        $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS \
+         >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
+      else
+        LD_PRELOAD=$PRELOAD \
+         $XSERVER -ac -s 0 $FLAGS $EXTRAFLAGS \
+         >& $OUTPUTDIR/X-${NAME}.${FILE}.output &
+      fi
     fi
+    
+    XPID=$!
+    XCANONICALPATH=`ls -l /proc/$XPID/exe | sed 's,.*-> ,,'`
+    echo "* `date`: PID=$XPID Path=$XCANONICALPATH"
+    sleep 10
   fi
-  
-  XPID=$!
-  XCANONICALPATH=`ls -l /proc/$XPID/exe | sed 's,.*-> ,,'`
-  echo "* `date`: PID=$XPID Path=$XCANONICALPATH"
-  sleep 10
 }
 
 stopx () {
